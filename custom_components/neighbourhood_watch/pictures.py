@@ -300,6 +300,7 @@ class PictureCache:
         self._failed: dict[str, tuple[str, float]] = {}
         self._last_fetch: dict[str, float] = {}
         self._tasks: dict[str, asyncio.Task[None]] = {}
+        self._save_lock = asyncio.Lock()
         self._stopped = False
 
     # -- lifecycle ------------------------------------------------------
@@ -367,8 +368,12 @@ class PictureCache:
         task = self._tasks.pop(property_id, None)
         if task is not None:
             task.cancel()
-        if self._records.pop(property_id, None) is not None:
-            self._schedule_save()
+        record = self._records.pop(property_id, None)
+        if record is not None:
+            self._on_change()
+            self._entry.async_create_background_task(
+                self.hass, self._async_save(remove=record.key), f"{DOMAIN}_picture_index"
+            )
 
     @callback
     def async_prune(self, keep: set[str]) -> None:
@@ -443,25 +448,14 @@ class PictureCache:
                 continue
             self._records[property_id] = record
             self._failed.pop(property_id, None)
-            await self.hass.async_add_executor_job(
-                self._write_index, self._snapshot()
-            )
+            await self._async_save()
             self._on_change()
 
-    def _snapshot(self) -> dict[str, dict[str, str]]:
-        return {pid: asdict(record) for pid, record in self._records.items()}
-
-    @callback
-    def _schedule_save(self) -> None:
-        self._on_change()
-        snapshot = self._snapshot()
-
-        async def _save() -> None:
-            await self.hass.async_add_executor_job(self._write_index, snapshot)
-
-        self._entry.async_create_background_task(
-            self.hass, _save(), f"{DOMAIN}_picture_index"
-        )
+    async def _async_save(self, remove: str | None = None) -> None:
+        """Write the index, one writer at a time so the newest state lands last."""
+        async with self._save_lock:
+            snapshot = {pid: asdict(record) for pid, record in self._records.items()}
+            await self.hass.async_add_executor_job(self._write_index, snapshot, remove)
 
     # -- disk, always in the executor ------------------------------------
 
@@ -485,21 +479,27 @@ class PictureCache:
                 continue
             if (self._dir / record.key).is_file():
                 records[property_id] = record
+        # Anything else in the folder is left over from an interrupted write.
+        keep = {record.key for record in records.values()} | {_INDEX_FILE}
+        for path in self._dir.iterdir():
+            if path.name not in keep:
+                with contextlib.suppress(OSError):
+                    path.unlink()
         return records
 
     def _write_picture(self, record: PictureRecord, data: bytes) -> None:
         self._dir.mkdir(parents=True, exist_ok=True)
         _atomic_write(self._dir / record.key, data)
 
-    def _write_index(self, snapshot: dict[str, dict[str, str]]) -> None:
+    def _write_index(
+        self, snapshot: dict[str, dict[str, str]], remove: str | None = None
+    ) -> None:
         if not self._dir.is_dir():
             return
         _atomic_write(self._dir / _INDEX_FILE, json.dumps(snapshot).encode())
-        keep = {item["key"] for item in snapshot.values()} | {_INDEX_FILE}
-        for path in self._dir.iterdir():
-            if path.name not in keep and not path.name.endswith(".tmp"):
-                with contextlib.suppress(OSError):
-                    path.unlink()
+        if remove is not None and remove not in {i["key"] for i in snapshot.values()}:
+            with contextlib.suppress(OSError):
+                (self._dir / remove).unlink()
 
 
 def _atomic_write(path: Path, data: bytes) -> None:
