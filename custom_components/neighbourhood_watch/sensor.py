@@ -13,6 +13,7 @@ from .const import ALL_STATES, DOMAIN, STATE_OFFLINE
 from .coordinator import NeighbourhoodWatchCoordinator
 from .entity import NWLocalEntity, NWRemoteEntity
 from .helpers import async_add_dynamic_entities
+from .pictures import local_picture_url
 
 STATE_ICONS = {
     "panic": "mdi:alarm-light",
@@ -62,13 +63,20 @@ class NWPropertyStatusSensor(NWRemoteEntity, SensorEntity):
 
     @property
     def entity_picture(self) -> str | None:
-        status = self.status
-        return status.picture if status else None
+        # Never the neighbour's own URL: a browser that loaded it would tell
+        # whoever hosts the image this household's address and when its
+        # dashboard is open. Only the local copy, or nothing.
+        return local_picture_url(self.coordinator, self.property_id)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         status = self.status
-        return status.as_attributes() if status else {}
+        if status is None:
+            return {}
+        return {
+            **status.as_attributes(),
+            "picture": local_picture_url(self.coordinator, self.property_id),
+        }
 
 
 class NWSelfStatusSensor(NWLocalEntity, SensorEntity):

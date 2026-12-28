@@ -22,6 +22,7 @@ from .const import (
     FRONTEND_URL_BASE,
 )
 from .coordinator import NeighbourhoodWatchCoordinator
+from .pictures import async_register_picture_view, async_remove_pictures
 from .services import async_setup_services, async_unload_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,6 +50,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception:  # noqa: BLE001
         hass.data.pop(_FRONTEND_KEY, None)
         _LOGGER.exception("Could not register the Neighbourhood Watch cards")
+
+    async_register_picture_view(hass)
 
     coordinator = NeighbourhoodWatchCoordinator(hass, entry)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
@@ -78,6 +81,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data.pop(DOMAIN, None)
         async_unload_services(hass)
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Deleting the entry deletes its cached tile pictures too."""
+    await async_remove_pictures(hass, entry.entry_id)
 
 
 async def _async_entry_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:

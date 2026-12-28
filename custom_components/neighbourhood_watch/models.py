@@ -103,8 +103,9 @@ class JoinCode:
 def _safe_picture(value: Any) -> str | None:
     """Only accept a plain https URL for a remote property's picture.
 
-    This ends up in a CSS url() and as entity_picture in this instance's
-    frontend, so it is another household's data heading for this browser.
+    This is another household's data. It never reaches a browser: Home
+    Assistant fetches it once (see pictures.py) and the dashboard is given a
+    local path instead.
     """
     if not isinstance(value, str) or not value:
         return None
@@ -175,7 +176,9 @@ class PropertyStatus:
         """Attributes for the status sensor.
 
         Kept deliberately small: every attribute of every entity is sent to
-        every connected browser on load.
+        every connected browser on load. The picture URL is deliberately not
+        here, for the same reason: the sensor adds the local path of its own
+        cached copy instead.
         """
         return {
             # Lets the dashboard cards find these entities without
@@ -185,7 +188,6 @@ class PropertyStatus:
             "property_name": self.name,
             "detail": self.detail,
             "icon_hint": self.icon,
-            "picture": self.picture,
             "since": self.since,
             "last_seen": self.last_seen,
             "online": self.online,

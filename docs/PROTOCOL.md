@@ -46,7 +46,7 @@ Limits, all enforced by the relay:
 | Concurrent sockets per property | 3, oldest closed beyond that |
 | `name` / `icon` | 64 characters |
 | `detail` | 96 characters |
-| `picture` | 256 characters, and must be a plain `https://` URL |
+| `picture` | 256 characters, and must be a plain `https://` URL. Receivers must not pass it to a browser: the integration downloads it itself and serves a local copy |
 
 Metering covers every frame type. `hello` in particular is not free: each one that changes the
 profile fans out to the whole hood, and each of those becomes a state write in every other

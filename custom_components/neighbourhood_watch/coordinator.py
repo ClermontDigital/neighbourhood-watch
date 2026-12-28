@@ -44,6 +44,7 @@ from .const import (
     signal_property_update,
 )
 from .models import PropertyStatus
+from .pictures import PictureCache
 from .transport import RelayClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -110,6 +111,10 @@ class NeighbourhoodWatchCoordinator:
         self._store: Store = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
+
+        # Neighbours' tile pictures, fetched here and served locally, so no
+        # browser is ever handed a neighbour's URL.
+        self.pictures = PictureCache(hass, entry, self._pictures_changed)
 
         self.client = RelayClient(
             async_get_clientsession(hass),
@@ -196,6 +201,7 @@ class NeighbourhoodWatchCoordinator:
 
     async def async_start(self) -> None:
         await self._async_restore()
+        await self.pictures.async_load()
         self.client.set_profile(self.property_name, self.icon, self.picture)
         self._resubscribe()
         self._recompute()
@@ -207,6 +213,13 @@ class NeighbourhoodWatchCoordinator:
         self._stopped = True
         self._clear_subscriptions()
         await self.client.async_stop()
+        await self.pictures.async_stop()
+
+    @callback
+    def _pictures_changed(self) -> None:
+        """A picture arrived or went. Have the entities re-read their path."""
+        if not self._stopped:
+            async_dispatcher_send(self.hass, self.signal_update)
 
     async def _async_restore(self) -> None:
         """Bring back the panic latch and the privacy switch.
@@ -495,6 +508,7 @@ class NeighbourhoodWatchCoordinator:
         # not be in the snapshot.
         for gone in set(self.properties) - seen:
             self.properties.pop(gone, None)
+        self.pictures.async_prune(seen)
 
         if added:
             async_dispatcher_send(self.hass, self.signal_added, added)
@@ -507,6 +521,7 @@ class NeighbourhoodWatchCoordinator:
 
         if payload.get("removed"):
             self.properties.pop(property_id, None)
+            self.pictures.async_forget(property_id)
             async_dispatcher_send(self.hass, self.signal_update)
             return
 
@@ -525,6 +540,7 @@ class NeighbourhoodWatchCoordinator:
     def _store_status(self, status: PropertyStatus, *, fire_event: bool) -> None:
         previous = self.properties.get(status.id)
         self.properties[status.id] = status
+        self.pictures.async_want(status.id, status.picture)
 
         if not fire_event:
             return

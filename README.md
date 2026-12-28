@@ -292,9 +292,20 @@ state words, an optional short label saying which sensor fired, and a timestamp.
 trigger sensor has no friendly name, the label published is the generic word "alert" rather than
 its entity id.
 
+**Tile pictures are fetched by Home Assistant, never by a browser.** A tile picture is an
+`https://` URL its owner chooses. If every neighbour's browser loaded that URL, whoever hosts
+the image would see each household's IP address and every time they open the dashboard. So
+each Home Assistant downloads the picture once itself, keeps a copy, and shows the copy from a
+local path; it is fetched again only when the URL changes. The download is limited to 1 MB,
+to JPEG, PNG, GIF and WebP, to `https://`, and to hosts on the public internet (a URL that
+points at, resolves to or redirects to a private, loopback or link-local address is refused).
+If anything fails the tile shows its icon. The host of a picture therefore sees one request
+from each household's Home Assistant when the picture is first set, and nothing after that.
+Every household gets this once it has updated to 0.1.5 or later.
+
 Do not put an internal Home Assistant URL in the tile picture field. Only `https://` URLs are
-accepted, on both ends, which rules out a `/api/camera_proxy/...` link, but it is worth
-understanding why that restriction is there.
+accepted, on both ends, which rules out a `/api/camera_proxy/...` link, and neighbours' Home
+Assistants could not reach it anyway.
 
 **On the security side:**
 
@@ -334,11 +345,15 @@ version, but a service worker can hold the old copy.
 ## Development
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install pytest
-.venv/bin/python -m pytest tests/ -q
+python3 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
+.venv/bin/python -m pytest
 
 cd relay && npm install && npx wrangler dev
 ```
+
+The tests never contact a relay: the Home Assistant level ones replace the relay client with a
+fake. The relay's own smoke test (`relay/test/smoke.mjs`) runs against `wrangler dev` on
+`127.0.0.1`. Both run in the Validate workflow on every push.
 
 The wire protocol is documented in [`docs/PROTOCOL.md`](docs/PROTOCOL.md), so the relay can be
 reimplemented on your own server if you would rather not depend on Cloudflare.

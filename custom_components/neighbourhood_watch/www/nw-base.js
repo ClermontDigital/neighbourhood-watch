@@ -112,22 +112,22 @@ export function relTime(epochSeconds) {
 }
 
 /**
- * Only https URLs are ever used as a picture.
+ * Only this Home Assistant's own copy of a picture is ever shown.
  *
- * This value comes from another household's Home Assistant and is headed for a
- * CSS url() in this browser. escapeHtml is not enough on its own: the HTML
- * parser decodes entities in an attribute before the CSS parser sees the
- * string, so a &#39; becomes a real quote and closes the url().
+ * A neighbour's picture is a URL they chose. If this browser loaded it,
+ * whoever hosts the image would learn this household's IP address and every
+ * time the dashboard is opened. So the integration fetches the image itself
+ * and hands the cards a local path to its copy, and anything that is not
+ * exactly that path is refused here, whatever it is and wherever it came from.
+ *
+ * The strict pattern also keeps the value safe inside a CSS url(): it cannot
+ * contain a quote, a bracket, a backslash or whitespace.
  */
+const LOCAL_PICTURE = /^\/api\/neighbourhood_watch\/picture\/[A-Za-z0-9_-]{1,64}\/[a-f0-9]{1,64}\?token=[a-f0-9]{1,64}$/;
+
 export function safePicture(value) {
-  if (typeof value !== "string" || !value) return null;
-  if (value.length > 256 || /["'()\\<>\s]/.test(value)) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.hostname ? url.toString() : null;
-  } catch {
-    return null;
-  }
+  if (typeof value !== "string") return null;
+  return LOCAL_PICTURE.test(value) ? value : null;
 }
 
 function fromEntity(entityId, state) {

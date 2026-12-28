@@ -131,12 +131,13 @@ function tileMarkup(prop) {
 
 function wireTiles(root, card) {
   // Apply pictures through the CSSOM. safePicture has already restricted this
-  // to plain https URLs, which is what makes embedding it here safe.
+  // to the local path of Home Assistant's own copy, so the browser never
+  // fetches a URL a neighbour supplied, and it is safe to embed here.
   root.querySelectorAll(".avatar.has-picture").forEach((el) => {
     const url = el.dataset.picture;
     if (!url) return;
-    // safePicture has already rejected quotes, backslashes, parentheses,
-    // angle brackets and whitespace, so this cannot escape the url() string.
+    // That path cannot contain quotes, backslashes, parentheses, angle
+    // brackets or whitespace, so this cannot escape the url() string.
     // CSS.escape would be wrong here: it escapes for identifiers and would
     // mangle the colons and slashes of a real URL.
     el.style.backgroundImage = `url("${url}")`;
