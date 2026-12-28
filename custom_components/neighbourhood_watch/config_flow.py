@@ -72,13 +72,17 @@ class NeighbourhoodWatchConfigFlow(ConfigFlow, domain=DOMAIN):
 
             # One entry per property per hood. Re-pairing with a rotated token
             # updates the existing entry rather than creating a duplicate.
+            # reload_on_update is off because the entry's own update listener
+            # already reloads on a credential change. Asking for a second
+            # reload from here is what Home Assistant now warns about.
             await self.async_set_unique_id(f"{code.hood}:{code.property_id}")
             self._abort_if_unique_id_configured(
                 updates={
                     CONF_RELAY_URL: code.relay_url,
                     CONF_TOKEN: code.token,
                     CONF_PROPERTY_NAME: code.name,
-                }
+                },
+                reload_on_update=False,
             )
 
             return self.async_create_entry(
