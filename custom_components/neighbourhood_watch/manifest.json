@@ -1,10 +1,17 @@
 {
   "domain": "neighbourhood_watch",
   "name": "Neighbourhood Watch",
-  "codeowners": ["@developersteve"],
+  "after_dependencies": [
+    "frontend",
+    "lovelace"
+  ],
+  "codeowners": [
+    "@developersteve"
+  ],
   "config_flow": true,
-  "dependencies": ["http"],
-  "after_dependencies": ["frontend", "lovelace"],
+  "dependencies": [
+    "http"
+  ],
   "documentation": "https://github.com/ClermontDigital/neighbourhood-watch",
   "integration_type": "hub",
   "iot_class": "cloud_push",
